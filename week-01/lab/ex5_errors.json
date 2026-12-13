@@ -1,0 +1,51 @@
+{
+  "source": "ex5_server.log",
+  "total_lines": 15,
+  "total_errors": 8,
+  "groups": [
+    {
+      "rank": 1,
+      "service": "payment-api",
+      "error_type": "Timeout while calling bank gateway (5000ms)",
+      "count": 3,
+      "severity": "critical",
+      "first_seen": "2026-11-23 08:01:45",
+      "last_seen": "2026-11-23 08:07:02",
+      "affected": ["order_id=88121", "order_id=88125", "order_id=88133"],
+      "hypothesis": "The bank gateway is slow or unreachable, or the 5000ms timeout is too short; checkout fails and money flow is blocked."
+    },
+    {
+      "rank": 2,
+      "service": "db-pool",
+      "error_type": "Too many connections (max=100)",
+      "count": 3,
+      "severity": "critical",
+      "first_seen": "2026-11-23 08:04:01",
+      "last_seen": "2026-11-23 08:07:45",
+      "affected": [],
+      "hypothesis": "Connection leak or long-held connections (possibly the slow /products query or payment calls waiting on timeouts) exhaust the 100-connection pool."
+    },
+    {
+      "rank": 3,
+      "service": "auth-service",
+      "error_type": "JWT signature invalid",
+      "count": 1,
+      "severity": "high",
+      "first_seen": "2026-11-23 08:05:15",
+      "last_seen": "2026-11-23 08:05:15",
+      "affected": ["user_id=3310"],
+      "hypothesis": "Signing key was rotated or differs between instances, or a tampered/expired token was sent."
+    },
+    {
+      "rank": 4,
+      "service": "catalog-api",
+      "error_type": "NullPointerException in ProductMapper line 88",
+      "count": 1,
+      "severity": "medium",
+      "first_seen": "2026-11-23 08:09:00",
+      "last_seen": "2026-11-23 08:09:00",
+      "affected": [],
+      "hypothesis": "A product record with a missing field reaches ProductMapper without a null check."
+    }
+  ]
+}
