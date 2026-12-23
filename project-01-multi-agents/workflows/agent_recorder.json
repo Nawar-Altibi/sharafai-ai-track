@@ -109,7 +109,7 @@
       "id": "a7000000-0000-4000-8000-000000000043",
       "name": "Writer Agent",
       "type": "@n8n/n8n-nodes-langchain.agent",
-      "typeVersion": 2.2,
+      "typeVersion": 3.1,
       "position": [
         660,
         -60
@@ -127,7 +127,7 @@
       "id": "a7000000-0000-4000-8000-000000000044",
       "name": "Draft Agent",
       "type": "@n8n/n8n-nodes-langchain.agent",
-      "typeVersion": 2.2,
+      "typeVersion": 3.1,
       "position": [
         660,
         300
@@ -135,7 +135,7 @@
     },
     {
       "parameters": {
-        "modelName": "models/gemini-3-flash-preview",
+        "modelName": "models/gemini-2.5-flash",
         "options": {
           "temperature": 0
         }
@@ -143,7 +143,7 @@
       "id": "a7000000-0000-4000-8000-000000000045",
       "name": "Gemini - Recorder",
       "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
-      "typeVersion": 1,
+      "typeVersion": 1.2,
       "position": [
         520,
         520
