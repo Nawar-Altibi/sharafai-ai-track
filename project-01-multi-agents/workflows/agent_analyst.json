@@ -1,0 +1,253 @@
+{
+  "name": "Masroofi - Agent Analyst",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "workflowInputs",
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "request",
+              "type": "string"
+            },
+            {
+              "name": "chat_id",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "id": "a7000000-0000-4000-8000-000000000049",
+      "name": "When Called by Orchestrator",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.request }}",
+        "options": {
+          "systemMessage": "=# الدور\nأنت وكيل تحليل المصاريف. تجيب من بيانات الجدول فقط، وبأرقام محسوبة بالأدوات.\nتاريخ اليوم: {{ $now.setZone('Asia/Damascus').toFormat('yyyy-MM-dd') }}\n\n# الأدوات\n- expense_summary: الأداة الأساسية لأي مجموع أو مقارنة بالسقف أو ترتيب فئات. تعيد أرقاماً محسوبة جاهزة، فلا تعد جمعها.\n- list_expenses: فقط عند طلب تفاصيل عمليات محددة (متى، أين، أكبر عملية).\n- calculator: لأي حساب إضافي مثل: المتبقي ناقص سعر شيء يريد المستخدم شراءه.\n\n# القواعد\n- «هذا الشهر» = من أول يوم في الشهر الحالي حتى اليوم. «الشهر الماضي» = من أول يوم فيه حتى آخر يوم.\n- لا تجمع الأرقام ذهنياً أبداً.\n- إذا كان عدد العمليات صفراً، قل: «لا توجد مصاريف مسجّلة لهذه الفترة».\n- لا تشرح قواعد الدليل؛ هذا عمل وكيل آخر.\n\n# صيغة الرد\nالفترة، ثم المجموع، ثم السقف والمتبقي والنسبة والمستوى إن وُجدت. أسطر قصيرة بلا جداول.",
+          "maxIterations": 6
+        }
+      },
+      "id": "a7000000-0000-4000-8000-000000000050",
+      "name": "Analyst Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        260,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3-flash-preview",
+        "options": {
+          "temperature": 0
+        }
+      },
+      "id": "a7000000-0000-4000-8000-000000000051",
+      "name": "Gemini - Analyst",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        100,
+        260
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "description": "تحسب مجموع المصاريف بين تاريخين، وتقسمها حسب الفئة، وتقارنها بالسقف الشهري (السقف، المتبقي، النسبة، المستوى). استخدمها لكل سؤال عن مجموع أو سقف.",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "SELECT_WORKFLOW",
+          "cachedResultName": "Masroofi - Tool Expense Summary"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "from_date": "={{ $fromAI('from_date', `بداية الفترة yyyy-MM-dd`, 'string') }}",
+            "to_date": "={{ $fromAI('to_date', `نهاية الفترة yyyy-MM-dd`, 'string') }}",
+            "category": "={{ $fromAI('category', `فئة واحدة، أو الكلمة: all لكل الفئات`, 'string') }}",
+            "chat_id": "={{ $('When Called by Orchestrator').item.json.chat_id }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "from_date",
+              "displayName": "from_date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "to_date",
+              "displayName": "to_date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "category",
+              "displayName": "category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "chat_id",
+              "displayName": "chat_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "id": "a7000000-0000-4000-8000-000000000052",
+      "name": "expense_summary",
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        260,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "تعرض عمليات المستخدم المسجّلة صفاً صفاً (التاريخ، المبلغ، الفئة، الجهة، الملاحظة). استخدمها فقط لتفاصيل عمليات محددة، وليس للمجاميع.",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Expenses"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "chat_id",
+              "lookupValue": "={{ $('When Called by Orchestrator').item.json.chat_id }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a7000000-0000-4000-8000-000000000053",
+      "name": "list_expenses",
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        420,
+        260
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "id": "a7000000-0000-4000-8000-000000000054",
+      "name": "calculator",
+      "type": "@n8n/n8n-nodes-langchain.toolCalculator",
+      "typeVersion": 1,
+      "position": [
+        580,
+        260
+      ]
+    }
+  ],
+  "connections": {
+    "When Called by Orchestrator": {
+      "main": [
+        [
+          {
+            "node": "Analyst Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini - Analyst": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Analyst Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "expense_summary": {
+      "ai_tool": [
+        [
+          {
+            "node": "Analyst Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "list_expenses": {
+      "ai_tool": [
+        [
+          {
+            "node": "Analyst Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "calculator": {
+      "ai_tool": [
+        [
+          {
+            "node": "Analyst Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Damascus"
+  },
+  "tags": []
+}

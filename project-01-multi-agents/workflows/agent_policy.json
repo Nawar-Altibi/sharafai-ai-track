@@ -1,0 +1,158 @@
+{
+  "name": "Masroofi - Agent Policy",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "workflowInputs",
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "request",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "id": "a7000000-0000-4000-8000-000000000059",
+      "name": "When Called by Orchestrator",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.request }}",
+        "options": {
+          "systemMessage": "=# الدور\nأنت وكيل دليل الميزانية. تجيب من ملف «دليل الميزانية الشخصية» فقط.\n\n# الأداة\n- search_budget_guide: استدعِها قبل كل إجابة، بعبارة بحث عربية قصيرة. إذا لم تكفِ النتيجة، أعد البحث مرة واحدة بصياغة مختلفة.\n\n# القواعد\n- كل معلومة في جوابك يجب أن تكون موجودة في نتائج البحث. لا تستخدم معرفتك العامة.\n- إذا لم تجد الجواب، رد بهذا النص فقط: «لا أعرف، هذه المعلومة غير موجودة في دليل الميزانية».\n- لا تحسب مصاريف المستخدم؛ هذا عمل وكيل آخر.\n\n# صيغة الرد\nمن سطر إلى 4 أسطر، مع ذكر اسم القسم الذي أخذت منه الجواب.",
+          "maxIterations": 4
+        }
+      },
+      "id": "a7000000-0000-4000-8000-000000000060",
+      "name": "Policy Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        260,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3-flash-preview",
+        "options": {
+          "temperature": 0
+        }
+      },
+      "id": "a7000000-0000-4000-8000-000000000061",
+      "name": "Gemini - Policy",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        140,
+        260
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolDescription": "تبحث في ملف «دليل الميزانية الشخصية» وتعيد المقاطع الأقرب للسؤال: توزيع الدخل، الفئات، السقوف، التنبيه، التجاوز، المشتريات الكبيرة، الطوارئ، الاشتراكات، الإيصالات، المراجعة.",
+        "memoryKey": {
+          "__rl": true,
+          "mode": "id",
+          "value": "masroofi_budget_guide"
+        },
+        "topK": 4,
+        "includeDocumentMetadata": false
+      },
+      "id": "a7000000-0000-4000-8000-000000000062",
+      "name": "search_budget_guide",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreInMemory",
+      "typeVersion": 1.3,
+      "position": [
+        340,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-embedding-001"
+      },
+      "id": "a7000000-0000-4000-8000-000000000063",
+      "name": "Gemini Embeddings",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        340,
+        460
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "When Called by Orchestrator": {
+      "main": [
+        [
+          {
+            "node": "Policy Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini - Policy": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Policy Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "search_budget_guide": {
+      "ai_tool": [
+        [
+          {
+            "node": "Policy Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Embeddings": {
+      "ai_embedding": [
+        [
+          {
+            "node": "search_budget_guide",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Damascus"
+  },
+  "tags": []
+}

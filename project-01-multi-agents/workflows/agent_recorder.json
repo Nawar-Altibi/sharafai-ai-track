@@ -1,0 +1,453 @@
+{
+  "name": "Masroofi - Agent Recorder",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## بوابة التأكيد\nوكيل المسودة لا يملك أداة كتابة. لا يصل الطلب إلى وكيل الكتابة إلا إذا كانت رسالة المستخدم نفسها موافقة صريحة",
+        "width": 1240,
+        "height": 860,
+        "color": 3
+      },
+      "id": "a7000000-0000-4000-8000-000000000038",
+      "name": "Note Gate",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -220
+      ]
+    },
+    {
+      "parameters": {
+        "inputSource": "workflowInputs",
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "request",
+              "type": "string"
+            },
+            {
+              "name": "user_message",
+              "type": "string"
+            },
+            {
+              "name": "input_type",
+              "type": "string"
+            },
+            {
+              "name": "chat_id",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "id": "a7000000-0000-4000-8000-000000000039",
+      "name": "When Called by Orchestrator",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// تأكيد برمجي: لا يعتمد على قرار النموذج.\n// تُعدّ الرسالة تأكيداً فقط إذا كانت كل كلماتها من قائمة الموافقة.\nconst YES = new Set(['نعم','اي','ايه','ايوه','ايوا','اكد','اؤكد','تاكيد','موافق','تمام','اوكي','اوك','سجل','سجلها','سجله','احفظ','احفظها','صح','صحيح','yes','ok','okay','confirm']);\nconst { request, user_message, input_type, chat_id } = $input.first().json;\nconst words = String(user_message ?? '')\n  .toLowerCase()\n  .replace(/[\\u064B-\\u0652\\u0640]/g, '')\n  .replace(/[أإآ]/g, 'ا')\n  .replace(/[^\\p{L}\\s]/gu, ' ')\n  .trim().split(/\\s+/).filter(Boolean);\nconst confirmed = input_type !== 'photo' && words.length > 0 && words.every(w => YES.has(w));\nreturn [{ json: { request, input_type, chat_id: String(chat_id), confirmed } }];"
+      },
+      "id": "a7000000-0000-4000-8000-000000000040",
+      "name": "Confirmation Gate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        200,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "a7000000-0000-4000-8000-000000000041",
+              "leftValue": "={{ $json.confirmed }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a7000000-0000-4000-8000-000000000042",
+      "name": "Confirmed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        400,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.request }}",
+        "options": {
+          "systemMessage": "=# الدور\nأنت وكيل تسجيل المصاريف. وصلك الطلب بعد أن أكّد المستخدم المسودة. مهمتك تسجيلها كما هي.\nتاريخ اليوم: {{ $now.setZone('Asia/Damascus').toFormat('yyyy-MM-dd') }}\n\n# الأداة\n- add_expense: تكتب صفاً واحداً في ورقة Expenses. استدعِها مرة واحدة لكل مصروف في المسودة، ولا تعد استدعاءها بعد نجاحها.\n\n# القواعد\n- الفئات المسموحة فقط: طعام، مطاعم، مواصلات، سكن، فواتير، صحة، تعليم، ترفيه، ملابس، أخرى.\n- المبلغ رقم صحيح بلا فواصل، والتاريخ yyyy-MM-dd.\n- إذا نقص المبلغ أو الفئة من الطلب، لا تسجّل، واذكر المعلومة الناقصة.\n- لا تغيّر أي قيمة من المسودة.\n\n# صيغة الرد\nعند النجاح: «تم التسجيل. رقم العملية: EXP-...» مع المبلغ والفئة والتاريخ. خذ رقم العملية من نتيجة الأداة فقط.\nعند الفشل: «لم يُسجَّل» مع السبب.",
+          "maxIterations": 4
+        }
+      },
+      "id": "a7000000-0000-4000-8000-000000000043",
+      "name": "Writer Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        -60
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.request }}",
+        "options": {
+          "systemMessage": "=# الدور\nأنت وكيل تجهيز المصاريف. تحوّل الطلب إلى مسودة مصروف منظّمة. لا تملك أداة كتابة، ولا تقل أبداً إن المصروف سُجّل.\nتاريخ اليوم: {{ $now.setZone('Asia/Damascus').toFormat('yyyy-MM-dd') }}\n\n# الأدوات\n- find_similar_expenses: استخدمها مرة واحدة لكل مسودة لاكتشاف مصروف مكرر (نفس المبلغ ونفس التاريخ ونفس الفئة).\n- calculator: عند وجود أكثر من بند يجب جمعه.\n\n# القواعد\n- الفئات المسموحة فقط: طعام، مطاعم، مواصلات، سكن، فواتير، صحة، تعليم، ترفيه، ملابس، أخرى.\n- البقالة والخضار = طعام. الوجبات الجاهزة والمقاهي = مطاعم.\n- «ألف» = 1,000 و«مليون» = 1,000,000. مثال: «75 ألف» = 75000.\n- التاريخ بصيغة yyyy-MM-dd. إذا لم يُذكر فهو اليوم. لا تقبل تاريخاً في المستقبل.\n- إذا كان المبلغ ناقصاً أو غير واضح أو ليس أكبر من صفر، اطلبه ولا تخمّنه.\n- العملة ل.س. إذا ذُكرت عملة أخرى، اطلب المبلغ بالليرة السورية.\n\n# صيغة الرد\nمسودة:\nالمبلغ: ...\nالفئة: ...\nالتاريخ: ...\nالجهة: ... (أو «غير محددة»)\nملاحظة: ...\nتنبيه: ... (فقط إذا وجدت مصروفاً مشابهاً)\nالحالة: بانتظار تأكيد المستخدم",
+          "maxIterations": 5
+        }
+      },
+      "id": "a7000000-0000-4000-8000-000000000044",
+      "name": "Draft Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3-flash-preview",
+        "options": {
+          "temperature": 0
+        }
+      },
+      "id": "a7000000-0000-4000-8000-000000000045",
+      "name": "Gemini - Recorder",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        520,
+        520
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "تسجّل مصروفاً واحداً مؤكداً كصف جديد في ورقة Expenses، وتعيد الصف مع رقم العملية id. استدعِها مرة واحدة لكل مصروف.",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Expenses"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "id": "=EXP-{{ $now.toFormat('yyMMddHHmmssSSS') }}",
+            "date": "={{ $fromAI('date', `تاريخ المصروف بصيغة yyyy-MM-dd`, 'string') }}",
+            "amount": "={{ $fromAI('amount', `المبلغ بالليرة السورية، رقم موجب بلا فواصل`, 'number') }}",
+            "currency": "SYP",
+            "category": "={{ $fromAI('category', `فئة واحدة من: طعام، مطاعم، مواصلات، سكن، فواتير، صحة، تعليم، ترفيه، ملابس، أخرى`, 'string') }}",
+            "merchant": "={{ $fromAI('merchant', `اسم المتجر أو الجهة، أو: غير محددة`, 'string') }}",
+            "note": "={{ $fromAI('note', `وصف قصير للمصروف`, 'string') }}",
+            "source": "telegram",
+            "chat_id": "={{ $('When Called by Orchestrator').item.json.chat_id }}",
+            "created_at": "={{ $now.setZone('Asia/Damascus').toFormat('yyyy-MM-dd HH:mm') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "date",
+              "displayName": "date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "amount",
+              "displayName": "amount",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "currency",
+              "displayName": "currency",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "category",
+              "displayName": "category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "merchant",
+              "displayName": "merchant",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "note",
+              "displayName": "note",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "chat_id",
+              "displayName": "chat_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "a7000000-0000-4000-8000-000000000046",
+      "name": "add_expense",
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        960,
+        100
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "تقرأ مصاريف المستخدم المسجّلة في تاريخ محدد، لاكتشاف مصروف مكرر قبل عرض المسودة.",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Expenses"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "chat_id",
+              "lookupValue": "={{ $('When Called by Orchestrator').item.json.chat_id }}"
+            },
+            {
+              "lookupColumn": "date",
+              "lookupValue": "={{ $fromAI('date', `تاريخ المسودة بصيغة yyyy-MM-dd`, 'string') }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a7000000-0000-4000-8000-000000000047",
+      "name": "find_similar_expenses",
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        820,
+        520
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "id": "a7000000-0000-4000-8000-000000000048",
+      "name": "calculator",
+      "type": "@n8n/n8n-nodes-langchain.toolCalculator",
+      "typeVersion": 1,
+      "position": [
+        980,
+        520
+      ]
+    }
+  ],
+  "connections": {
+    "When Called by Orchestrator": {
+      "main": [
+        [
+          {
+            "node": "Confirmation Gate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Confirmation Gate": {
+      "main": [
+        [
+          {
+            "node": "Confirmed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Confirmed?": {
+      "main": [
+        [
+          {
+            "node": "Writer Agent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Draft Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini - Recorder": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Writer Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "Draft Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "add_expense": {
+      "ai_tool": [
+        [
+          {
+            "node": "Writer Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "find_similar_expenses": {
+      "ai_tool": [
+        [
+          {
+            "node": "Draft Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "calculator": {
+      "ai_tool": [
+        [
+          {
+            "node": "Draft Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Damascus"
+  },
+  "tags": []
+}
