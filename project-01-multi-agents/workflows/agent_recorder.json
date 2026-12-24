@@ -4,7 +4,7 @@
     {
       "parameters": {
         "content": "## بوابة التأكيد\nوكيل المسودة لا يملك أداة كتابة. لا يصل الطلب إلى وكيل الكتابة إلا إذا كانت رسالة المستخدم نفسها موافقة صريحة",
-        "width": 1240,
+        "width": 1860,
         "height": 860,
         "color": 3
       },
@@ -117,14 +117,119 @@
     },
     {
       "parameters": {
+        "jsCode": "// أرقام العمليات التي ذكرها وكيل الكتابة. لا نثق بها قبل أن نجدها في الجدول.\nconst ids = [...new Set(String($input.first().json.output ?? '').match(/EXP-\\d+/g) ?? [''])];\nconst { chat_id } = $('Confirmation Gate').first().json;\nreturn ids.map(expense_id => ({ json: { expense_id, chat_id } }));"
+      },
+      "id": "a7000000-0000-4000-8000-000000000044",
+      "name": "Recorded IDs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        -60
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "SELECT_WORKFLOW",
+          "cachedResultName": "Masroofi - Tool Expense Summary"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "expense_id": "={{ $json.expense_id }}",
+            "chat_id": "={{ $json.chat_id }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "from_date",
+              "displayName": "from_date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "to_date",
+              "displayName": "to_date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "category",
+              "displayName": "category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "chat_id",
+              "displayName": "chat_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "expense_id",
+              "displayName": "expense_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "a7000000-0000-4000-8000-000000000045",
+      "name": "Verify Row and Totals",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1400,
+        -60
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// الرد النهائي مكتوب بالكود من أرقام الجدول، وليس من النموذج.\nconst f = n => Number(n).toLocaleString('en-US') + ' ل.س';\nconst lines = $input.all().map(({ json: r }) => {\n  if (!r.recorded) return 'لم أجد المصروف في الجدول، فاعتبره غير مسجّل. راجع آخر المصاريف قبل أن تعيد المحاولة.';\n  const e = r.recorded, c = r.by_category[0];\n  return [\n    'تم التسجيل. رقم العملية: ' + e.id,\n    'المبلغ: ' + f(e.amount) + '، الفئة: ' + e.category + '، التاريخ: ' + e.date,\n    'مجموع فئة ' + e.category + ' في شهر ' + e.date.slice(0, 7) + ': ' + f(c.spent) + '. ' +\n      (c.remaining >= 0 ? 'المتبقي من السقف: ' + f(c.remaining) : 'تجاوزت السقف بمقدار ' + f(-c.remaining)) + '، المستوى: ' + c.level + '.',\n  ].join('\\n');\n});\nreturn [{ json: { output: lines.join('\\n\\n') } }];"
+      },
+      "id": "a7000000-0000-4000-8000-000000000046",
+      "name": "Build Receipt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1600,
+        -60
+      ]
+    },
+    {
+      "parameters": {
         "promptType": "define",
         "text": "={{ $json.request }}",
         "options": {
-          "systemMessage": "=# الدور\nأنت وكيل تجهيز المصاريف. تحوّل الطلب إلى مسودة مصروف منظّمة. لا تملك أداة كتابة، ولا تقل أبداً إن المصروف سُجّل.\nتاريخ اليوم: {{ $now.setZone('Asia/Damascus').toFormat('yyyy-MM-dd') }}\n\n# الأدوات\n- find_similar_expenses: استخدمها مرة واحدة لكل مسودة لاكتشاف مصروف مكرر (نفس المبلغ ونفس التاريخ ونفس الفئة).\n- calculator: عند وجود أكثر من بند يجب جمعه.\n\n# القواعد\n- الفئات المسموحة فقط: طعام، مطاعم، مواصلات، سكن، فواتير، صحة، تعليم، ترفيه، ملابس، أخرى.\n- البقالة والخضار = طعام. الوجبات الجاهزة والمقاهي = مطاعم.\n- «ألف» = 1,000 و«مليون» = 1,000,000. مثال: «75 ألف» = 75000.\n- التاريخ بصيغة yyyy-MM-dd. إذا لم يُذكر فهو اليوم. لا تقبل تاريخاً في المستقبل.\n- إذا كان المبلغ ناقصاً أو غير واضح أو ليس أكبر من صفر، اطلبه ولا تخمّنه.\n- العملة ل.س. إذا ذُكرت عملة أخرى، اطلب المبلغ بالليرة السورية.\n\n# صيغة الرد\nمسودة:\nالمبلغ: ...\nالفئة: ...\nالتاريخ: ...\nالجهة: ... (أو «غير محددة»)\nملاحظة: ...\nتنبيه: ... (فقط إذا وجدت مصروفاً مشابهاً)\nالحالة: بانتظار تأكيد المستخدم",
+          "systemMessage": "=# الدور\nأنت وكيل تجهيز المصاريف. تحوّل الطلب إلى مسودة مصروف منظّمة. لا تملك أداة كتابة، ولا تقل أبداً إن المصروف سُجّل.\nتاريخ اليوم: {{ $now.setZone('Asia/Damascus').toFormat('yyyy-MM-dd') }}\n\n# الأدوات\n- find_similar_expenses: استخدمها مرة واحدة لكل مسودة لاكتشاف مصروف مكرر (نفس المبلغ ونفس التاريخ ونفس الفئة).\n- calculator: عند وجود أكثر من بند يجب جمعه.\n\n# القواعد\n- الفئات المسموحة فقط: طعام، مطاعم، مواصلات، سكن، فواتير، صحة، تعليم، ترفيه، ملابس، أخرى.\n- اكتب الفئة كما هي في القائمة، كلمة واحدة بلا أقواس ولا إضافات. إذا وصلك اسم فئة خاطئ، صحّحه.\n- البقالة والخضار = طعام. الوجبات الجاهزة والمقاهي = مطاعم. التكسي والوقود = مواصلات. الأدوية والطبيب = صحة. القميص والحذاء وكل ما يُلبس = ملابس. استخدم «أخرى» فقط إذا لم تنطبق أي فئة.\n- «ألف» = 1,000 و«مليون» = 1,000,000. مثال: «75 ألف» = 75000.\n- التاريخ بصيغة yyyy-MM-dd. إذا لم يُذكر فهو اليوم. لا تقبل تاريخاً في المستقبل.\n- إذا كان المبلغ ناقصاً أو غير واضح أو ليس أكبر من صفر، اطلبه ولا تخمّنه.\n- العملة ل.س. إذا ذُكرت عملة أخرى، اطلب المبلغ بالليرة السورية.\n\n# صيغة الرد\nمسودة:\nالمبلغ: ...\nالفئة: ...\nالتاريخ: ...\nالجهة: ... (أو «غير محددة»)\nملاحظة: ...\nتنبيه: ... (فقط إذا وجدت مصروفاً مشابهاً)\nالحالة: بانتظار تأكيد المستخدم",
           "maxIterations": 5
         }
       },
-      "id": "a7000000-0000-4000-8000-000000000044",
+      "id": "a7000000-0000-4000-8000-000000000047",
       "name": "Draft Agent",
       "type": "@n8n/n8n-nodes-langchain.agent",
       "typeVersion": 3.1,
@@ -135,12 +240,12 @@
     },
     {
       "parameters": {
-        "modelName": "models/gemini-2.5-flash",
+        "modelName": "models/gemini-3.5-flash-lite",
         "options": {
           "temperature": 0
         }
       },
-      "id": "a7000000-0000-4000-8000-000000000045",
+      "id": "a7000000-0000-4000-8000-000000000048",
       "name": "Gemini - Recorder",
       "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
       "typeVersion": 1.2,
@@ -177,7 +282,7 @@
             "date": "={{ $fromAI('date', `تاريخ المصروف بصيغة yyyy-MM-dd`, 'string') }}",
             "amount": "={{ $fromAI('amount', `المبلغ بالليرة السورية، رقم موجب بلا فواصل`, 'number') }}",
             "currency": "SYP",
-            "category": "={{ $fromAI('category', `فئة واحدة من: طعام، مطاعم، مواصلات، سكن، فواتير، صحة، تعليم، ترفيه، ملابس، أخرى`, 'string') }}",
+            "category": "={{ ['طعام','مطاعم','مواصلات','سكن','فواتير','صحة','تعليم','ترفيه','ملابس','أخرى'].find(c => String($fromAI('category', `فئة واحدة من: طعام، مطاعم، مواصلات، سكن، فواتير، صحة، تعليم، ترفيه، ملابس، أخرى`, 'string')).includes(c)) || 'أخرى' }}",
             "merchant": "={{ $fromAI('merchant', `اسم المتجر أو الجهة، أو: غير محددة`, 'string') }}",
             "note": "={{ $fromAI('note', `وصف قصير للمصروف`, 'string') }}",
             "source": "telegram",
@@ -282,7 +387,7 @@
         },
         "options": {}
       },
-      "id": "a7000000-0000-4000-8000-000000000046",
+      "id": "a7000000-0000-4000-8000-000000000049",
       "name": "add_expense",
       "type": "n8n-nodes-base.googleSheetsTool",
       "typeVersion": 4.7,
@@ -326,7 +431,7 @@
         },
         "options": {}
       },
-      "id": "a7000000-0000-4000-8000-000000000047",
+      "id": "a7000000-0000-4000-8000-000000000050",
       "name": "find_similar_expenses",
       "type": "n8n-nodes-base.googleSheetsTool",
       "typeVersion": 4.7,
@@ -343,7 +448,7 @@
     },
     {
       "parameters": {},
-      "id": "a7000000-0000-4000-8000-000000000048",
+      "id": "a7000000-0000-4000-8000-000000000051",
       "name": "calculator",
       "type": "@n8n/n8n-nodes-langchain.toolCalculator",
       "typeVersion": 1,
@@ -388,6 +493,39 @@
         [
           {
             "node": "Draft Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Writer Agent": {
+      "main": [
+        [
+          {
+            "node": "Recorded IDs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Recorded IDs": {
+      "main": [
+        [
+          {
+            "node": "Verify Row and Totals",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Row and Totals": {
+      "main": [
+        [
+          {
+            "node": "Build Receipt",
             "type": "main",
             "index": 0
           }

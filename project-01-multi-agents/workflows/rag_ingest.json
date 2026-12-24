@@ -8,7 +8,7 @@
         "height": 800,
         "color": 6
       },
-      "id": "a7000000-0000-4000-8000-000000000064",
+      "id": "a7000000-0000-4000-8000-000000000067",
       "name": "Note Ingest",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
@@ -19,7 +19,7 @@
     },
     {
       "parameters": {},
-      "id": "a7000000-0000-4000-8000-000000000065",
+      "id": "a7000000-0000-4000-8000-000000000068",
       "name": "Run Manually",
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
@@ -39,7 +39,7 @@
           ]
         }
       },
-      "id": "a7000000-0000-4000-8000-000000000066",
+      "id": "a7000000-0000-4000-8000-000000000069",
       "name": "Every 6 Hours",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
@@ -60,7 +60,7 @@
           }
         }
       },
-      "id": "a7000000-0000-4000-8000-000000000067",
+      "id": "a7000000-0000-4000-8000-000000000070",
       "name": "Download Budget PDF",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -75,7 +75,7 @@
       "parameters": {
         "jsCode": "// GitHub Raw يرسل الملف بنوع application/octet-stream، فيرفضه PDF Loader\nconst item = $input.first();\nitem.binary.data.mimeType = 'application/pdf';\nitem.binary.data.fileExtension = 'pdf';\nreturn [item];"
       },
-      "id": "a7000000-0000-4000-8000-000000000068",
+      "id": "a7000000-0000-4000-8000-000000000071",
       "name": "Set PDF Type",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -95,7 +95,7 @@
         "embeddingBatchSize": 50,
         "clearStore": true
       },
-      "id": "a7000000-0000-4000-8000-000000000069",
+      "id": "a7000000-0000-4000-8000-000000000072",
       "name": "Insert into Vector Store",
       "type": "@n8n/n8n-nodes-langchain.vectorStoreInMemory",
       "typeVersion": 1.3,
@@ -108,7 +108,7 @@
       "parameters": {
         "modelName": "models/gemini-embedding-2"
       },
-      "id": "a7000000-0000-4000-8000-000000000070",
+      "id": "a7000000-0000-4000-8000-000000000073",
       "name": "Gemini Embeddings",
       "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
       "typeVersion": 1,
@@ -135,7 +135,7 @@
         "topK": 2,
         "includeDocumentMetadata": false
       },
-      "id": "a7000000-0000-4000-8000-000000000071",
+      "id": "a7000000-0000-4000-8000-000000000074",
       "name": "Test Search",
       "type": "@n8n/n8n-nodes-langchain.vectorStoreInMemory",
       "typeVersion": 1.3,
@@ -150,7 +150,7 @@
       "parameters": {
         "jsCode": "// عقدة الإدخال لا تُظهر أخطاء الـ Embeddings، لذلك نتأكد ببحث حقيقي\nconst text = $input.all().map(i => JSON.stringify(i.json)).join(' ');\nif (!text.includes('400,000')) throw new Error('RAG غير جاهز: البحث لم يجد سقف المطاعم في الدليل');\nreturn [{ json: { status: 'ready', chunks: $('Insert into Vector Store').all().length } }];"
       },
-      "id": "a7000000-0000-4000-8000-000000000072",
+      "id": "a7000000-0000-4000-8000-000000000075",
       "name": "Fail If Empty",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -168,7 +168,7 @@
         "textSplittingMode": "custom",
         "options": {}
       },
-      "id": "a7000000-0000-4000-8000-000000000073",
+      "id": "a7000000-0000-4000-8000-000000000076",
       "name": "PDF Loader",
       "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
       "typeVersion": 1.1,
@@ -183,7 +183,7 @@
         "chunkOverlap": 100,
         "options": {}
       },
-      "id": "a7000000-0000-4000-8000-000000000074",
+      "id": "a7000000-0000-4000-8000-000000000077",
       "name": "Text Splitter",
       "type": "@n8n/n8n-nodes-langchain.textSplitterRecursiveCharacterTextSplitter",
       "typeVersion": 1,

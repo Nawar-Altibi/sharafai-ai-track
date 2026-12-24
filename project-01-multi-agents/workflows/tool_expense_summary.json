@@ -21,11 +21,15 @@
             {
               "name": "chat_id",
               "type": "string"
+            },
+            {
+              "name": "expense_id",
+              "type": "string"
             }
           ]
         }
       },
-      "id": "a7000000-0000-4000-8000-000000000055",
+      "id": "a7000000-0000-4000-8000-000000000058",
       "name": "When Called by Analyst",
       "type": "n8n-nodes-base.executeWorkflowTrigger",
       "typeVersion": 1.1,
@@ -49,7 +53,7 @@
         },
         "options": {}
       },
-      "id": "a7000000-0000-4000-8000-000000000056",
+      "id": "a7000000-0000-4000-8000-000000000059",
       "name": "Read Expenses",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.7,
@@ -80,7 +84,7 @@
         },
         "options": {}
       },
-      "id": "a7000000-0000-4000-8000-000000000057",
+      "id": "a7000000-0000-4000-8000-000000000060",
       "name": "Read Budgets",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.7,
@@ -99,9 +103,9 @@
     },
     {
       "parameters": {
-        "jsCode": "const q = $('When Called by Analyst').first().json;\nconst num = v => Number(String(v ?? '').replace(/[^\\d.-]/g, '')) || 0;\nconst valid = s => /^\\d{4}-\\d{2}-\\d{2}$/.test(s ?? '');\nif (!valid(q.from_date) || !valid(q.to_date) || q.from_date > q.to_date)\n  return [{ json: { error: 'الفترة غير صحيحة. استخدم yyyy-MM-dd وبداية قبل النهاية' } }];\n// يقبل Google Sheets التاريخ كنص أو كرقم تسلسلي\nconst iso = v => typeof v === 'number' ? new Date(Math.round((v - 25569) * 864e5)).toISOString().slice(0, 10) : String(v ?? '').slice(0, 10);\n// «المطاعم» و«مطاعم» فئة واحدة\nconst norm = s => String(s ?? '').trim().replace(/[أإآ]/g, 'ا').replace(/^فئة\\s+/, '').replace(/^ال/, '');\nconst allBudgets = $('Read Budgets').all().map(i => i.json).filter(b => b.category);\nconst asked = !q.category || ['all', 'الكل'].includes(q.category.trim()) ? null : q.category;\nconst cat = asked && allBudgets.find(b => norm(b.category) === norm(asked))?.category;\nif (asked && !cat) return [{ json: { error: 'فئة غير معروفة: ' + asked, valid_categories: allBudgets.map(b => b.category) } }];\nconst rows = $('Read Expenses').all().map(i => i.json)\n  .filter(r => String(r.chat_id) === String(q.chat_id))\n  .map(r => ({ ...r, date: iso(r.date), amount: num(r.amount) }))\n  .filter(r => r.date >= q.from_date && r.date <= q.to_date && (!cat || r.category === cat));\nconst [y1, m1] = q.from_date.split('-').map(Number), [y2, m2] = q.to_date.split('-').map(Number);\nconst months = (y2 - y1) * 12 + m2 - m1 + 1;\nconst budgets = allBudgets.filter(b => !cat || b.category === cat);\nconst by_category = budgets.map(b => {\n  const spent = rows.filter(r => r.category === b.category).reduce((s, r) => s + r.amount, 0);\n  const limit = num(b.monthly_limit) * months, pct = limit ? Math.round(spent / limit * 1000) / 10 : 0;\n  return { category: b.category, spent, limit, remaining: limit - spent, used_percent: pct,\n    level: pct > 100 ? 'أحمر' : pct >= (num(b.alert_percent) || 80) ? 'أصفر' : 'أخضر' };\n}).filter(c => cat || c.spent > 0).sort((a, b) => b.spent - a.spent);\nreturn [{ json: { from_date: q.from_date, to_date: q.to_date, months, currency: 'SYP', count: rows.length,\n  total: rows.reduce((s, r) => s + r.amount, 0), by_category } }];"
+        "jsCode": "const q = { ...$('When Called by Analyst').first().json };\nconst num = v => Number(String(v ?? '').replace(/[^\\d.-]/g, '')) || 0;\nconst valid = s => /^\\d{4}-\\d{2}-\\d{2}$/.test(s ?? '');\n// يقبل Google Sheets التاريخ كنص أو كرقم تسلسلي\nconst iso = v => typeof v === 'number' ? new Date(Math.round((v - 25569) * 864e5)).toISOString().slice(0, 10) : String(v ?? '').slice(0, 10);\n// بعد التسجيل: نبحث عن الصف في الجدول نفسه لنتأكد أنه كُتب، ثم نحسب لفئته وشهره\nlet recorded;\nif (typeof q.expense_id === 'string') {\n  const hit = $('Read Expenses').all().map(i => i.json).find(r => q.expense_id && r.id === q.expense_id && String(r.chat_id) === String(q.chat_id));\n  if (!hit) return [{ json: { error: 'المصروف غير موجود في الجدول', expense_id: q.expense_id } }];\n  recorded = { id: hit.id, date: iso(hit.date), amount: num(hit.amount), category: hit.category, merchant: hit.merchant };\n  const [y, m] = recorded.date.split('-').map(Number);\n  q.from_date = recorded.date.slice(0, 8) + '01';\n  q.to_date = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);\n  q.category = recorded.category;\n}\nif (!valid(q.from_date) || !valid(q.to_date) || q.from_date > q.to_date)\n  return [{ json: { error: 'الفترة غير صحيحة. استخدم yyyy-MM-dd وبداية قبل النهاية' } }];\n// «المطاعم» و«مطاعم» فئة واحدة\nconst norm = s => String(s ?? '').trim().replace(/[أإآ]/g, 'ا').replace(/^فئة\\s+/, '').replace(/^ال/, '');\nconst allBudgets = $('Read Budgets').all().map(i => i.json).filter(b => b.category);\nconst asked = !q.category || ['all', 'الكل'].includes(q.category.trim()) ? null : q.category;\nconst cat = asked && allBudgets.find(b => norm(b.category) === norm(asked))?.category;\nif (asked && !cat) return [{ json: { error: 'فئة غير معروفة: ' + asked, valid_categories: allBudgets.map(b => b.category) } }];\nconst rows = $('Read Expenses').all().map(i => i.json)\n  .filter(r => String(r.chat_id) === String(q.chat_id))\n  .map(r => ({ ...r, date: iso(r.date), amount: num(r.amount) }))\n  .filter(r => r.date >= q.from_date && r.date <= q.to_date && (!cat || r.category === cat));\nconst [y1, m1] = q.from_date.split('-').map(Number), [y2, m2] = q.to_date.split('-').map(Number);\nconst months = (y2 - y1) * 12 + m2 - m1 + 1;\nconst budgets = allBudgets.filter(b => !cat || b.category === cat);\nconst by_category = budgets.map(b => {\n  const spent = rows.filter(r => r.category === b.category).reduce((s, r) => s + r.amount, 0);\n  const limit = num(b.monthly_limit) * months, pct = limit ? Math.round(spent / limit * 1000) / 10 : 0;\n  return { category: b.category, spent, limit, remaining: limit - spent, used_percent: pct,\n    level: pct > 100 ? 'أحمر' : pct >= (num(b.alert_percent) || 80) ? 'أصفر' : 'أخضر' };\n}).filter(c => cat || c.spent > 0).sort((a, b) => b.spent - a.spent);\nreturn [{ json: { from_date: q.from_date, to_date: q.to_date, months, currency: 'SYP', count: rows.length,\n  total: rows.reduce((s, r) => s + r.amount, 0), by_category, recorded } }];"
       },
-      "id": "a7000000-0000-4000-8000-000000000058",
+      "id": "a7000000-0000-4000-8000-000000000061",
       "name": "Summarize",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,

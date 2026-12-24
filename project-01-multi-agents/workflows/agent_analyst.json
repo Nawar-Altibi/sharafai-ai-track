@@ -17,7 +17,7 @@
           ]
         }
       },
-      "id": "a7000000-0000-4000-8000-000000000049",
+      "id": "a7000000-0000-4000-8000-000000000052",
       "name": "When Called by Orchestrator",
       "type": "n8n-nodes-base.executeWorkflowTrigger",
       "typeVersion": 1.1,
@@ -35,7 +35,7 @@
           "maxIterations": 6
         }
       },
-      "id": "a7000000-0000-4000-8000-000000000050",
+      "id": "a7000000-0000-4000-8000-000000000053",
       "name": "Analyst Agent",
       "type": "@n8n/n8n-nodes-langchain.agent",
       "typeVersion": 3.1,
@@ -46,12 +46,12 @@
     },
     {
       "parameters": {
-        "modelName": "models/gemini-2.5-flash",
+        "modelName": "models/gemini-3.5-flash-lite",
         "options": {
           "temperature": 0
         }
       },
-      "id": "a7000000-0000-4000-8000-000000000051",
+      "id": "a7000000-0000-4000-8000-000000000054",
       "name": "Gemini - Analyst",
       "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
       "typeVersion": 1.2,
@@ -126,7 +126,7 @@
           "convertFieldsToString": false
         }
       },
-      "id": "a7000000-0000-4000-8000-000000000052",
+      "id": "a7000000-0000-4000-8000-000000000055",
       "name": "expense_summary",
       "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
       "typeVersion": 2.2,
@@ -160,7 +160,7 @@
         },
         "options": {}
       },
-      "id": "a7000000-0000-4000-8000-000000000053",
+      "id": "a7000000-0000-4000-8000-000000000056",
       "name": "list_expenses",
       "type": "n8n-nodes-base.googleSheetsTool",
       "typeVersion": 4.7,
@@ -177,7 +177,7 @@
     },
     {
       "parameters": {},
-      "id": "a7000000-0000-4000-8000-000000000054",
+      "id": "a7000000-0000-4000-8000-000000000057",
       "name": "calculator",
       "type": "@n8n/n8n-nodes-langchain.toolCalculator",
       "typeVersion": 1,
